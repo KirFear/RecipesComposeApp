@@ -9,9 +9,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -19,12 +19,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import ru.ksurgachev.recipesappcompose.core.utils.Constants
 import ru.ksurgachev.recipesappcompose.core.utils.Constants.DEEP_LINK_SCHEME
 import ru.ksurgachev.recipesappcompose.data.repository.getRecipeById
 import ru.ksurgachev.recipesappcompose.features.categories.ui.CategoriesScreen
 import ru.ksurgachev.recipesappcompose.core.ui.ErrorMessage
+import ru.ksurgachev.recipesappcompose.features.details.presentation.RecipeDetailsViewModel
 import ru.ksurgachev.recipesappcompose.features.details.ui.RecipeDetailsScreen
 import ru.ksurgachev.recipesappcompose.features.favorites.ui.FavoritesScreen
 import ru.ksurgachev.recipesappcompose.ui.navigation.BottomNavigation
@@ -152,23 +152,15 @@ fun RecipesApp(
                 ) { backStackEntry ->
                     val recipeId = backStackEntry.arguments?.getInt(Constants.KEY_RECIPE_ID) ?: 0
                     val recipe = getRecipeById(recipeId)?.toUiModel()
-                    val coroutineScope = rememberCoroutineScope()
-                    val isFavoriteFlow = remember(recipeId) {
-                        favoriteManager.isFavoriteFlow(recipeId)
-                    }
-                    val isFavorite by isFavoriteFlow.collectAsState(initial = false)
+                    val viewModel: RecipeDetailsViewModel = viewModel()
+                    val uiState by viewModel.uiState.collectAsState()
 
                     recipe?.let {
                         RecipeDetailsScreen(
-                            recipe = it,
                             modifier = Modifier.padding(paddingValues),
-                            isFavorite = isFavorite,
-                            onFavoriteToggle = {
-                                coroutineScope.launch {
-                                    if (isFavorite) favoriteManager.removeFavorite(recipeId)
-                                    else favoriteManager.addFavorite(recipeId)
-                                }
-                            }
+                            uiState = uiState,
+                            onPortionsChange = viewModel::updatePortions,
+                            onFavoriteToggle = viewModel::toggleFavorite
                         )
                     } ?: run {
                         ErrorMessage(
