@@ -44,4 +44,13 @@ class FavoriteDataStoreManager(context: Context) {
             preferences[PreferencesKeys.FAVORITE_RECIPE_IDS] = updatedFavorites
         }
     }
+
+    suspend fun toggleFavorite(recipeId: Int) {
+        dataStore.edit { preferences ->
+            val current = preferences[PreferencesKeys.FAVORITE_RECIPE_IDS] ?: emptySet()
+            val id = recipeId.toString()
+            preferences[PreferencesKeys.FAVORITE_RECIPE_IDS] =
+                if (id in current) current - id else current + id
+        }
+    }
 }
