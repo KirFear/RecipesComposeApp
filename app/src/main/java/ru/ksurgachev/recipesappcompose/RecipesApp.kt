@@ -18,18 +18,15 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.map
 import ru.ksurgachev.recipesappcompose.core.utils.Constants
 import ru.ksurgachev.recipesappcompose.core.utils.Constants.DEEP_LINK_SCHEME
-import ru.ksurgachev.recipesappcompose.data.repository.getRecipeById
 import ru.ksurgachev.recipesappcompose.features.categories.ui.CategoriesScreen
-import ru.ksurgachev.recipesappcompose.core.ui.ErrorMessage
 import ru.ksurgachev.recipesappcompose.features.details.presentation.RecipeDetailsViewModel
 import ru.ksurgachev.recipesappcompose.features.details.ui.RecipeDetailsScreen
+import ru.ksurgachev.recipesappcompose.features.favorites.presentation.FavoritesViewModel
 import ru.ksurgachev.recipesappcompose.features.favorites.ui.FavoritesScreen
 import ru.ksurgachev.recipesappcompose.ui.navigation.BottomNavigation
 import ru.ksurgachev.recipesappcompose.features.recipes.ui.RecipesScreen
-import ru.ksurgachev.recipesappcompose.features.recipes.presentation.model.toUiModel
 import ru.ksurgachev.recipesappcompose.ui.theme.RecipesAppComposeTheme
 import ru.ksurgachev.recipesappcompose.util.FavoriteDataStoreManager
 import kotlin.text.toIntOrNull
@@ -111,20 +108,15 @@ fun RecipesApp(
                 }
 
                 composable(Destination.Favorites.route) {
-                    val favoriteRecipes by remember {
-                        favoriteManager.getFavoriteIdsFlow()
-                            .map { favoriteIds ->
-                                val recipeIds = favoriteIds.mapNotNull { it.toIntOrNull() }
-                                recipeIds.mapNotNull { id -> getRecipeById(id)?.toUiModel() }
-                            }
-                    }.collectAsState(initial = emptyList())
+                    val viewModel: FavoritesViewModel = viewModel()
+                    val uiState by viewModel.uiState.collectAsState()
 
                     FavoritesScreen(
                         modifier = Modifier.padding(paddingValues),
-                        favoriteRecipes = favoriteRecipes,
                         onRecipeClick = { recipeId ->
                             navController.navigate(Destination.Details.createRoute(recipeId))
-                        }
+                        },
+                        uiState = uiState,
                     )
                 }
 
@@ -149,26 +141,16 @@ fun RecipesApp(
                     arguments = listOf(
                         navArgument(Constants.KEY_RECIPE_ID) { type = NavType.IntType }
                     )
-                ) { backStackEntry ->
-                    val recipeId = backStackEntry.arguments?.getInt(Constants.KEY_RECIPE_ID) ?: 0
-                    val recipe = getRecipeById(recipeId)?.toUiModel()
+                ) {
                     val viewModel: RecipeDetailsViewModel = viewModel()
                     val uiState by viewModel.uiState.collectAsState()
 
-                    recipe?.let {
                         RecipeDetailsScreen(
                             modifier = Modifier.padding(paddingValues),
                             uiState = uiState,
                             onPortionsChange = viewModel::updatePortions,
                             onFavoriteToggle = viewModel::toggleFavorite
                         )
-                    } ?: run {
-                        ErrorMessage(
-                            message = "Рецепт не найден",
-                            onDismiss = { navController.popBackStack() },
-                            modifier = Modifier.padding(paddingValues)
-                        )
-                    }
                 }
             }
         }
